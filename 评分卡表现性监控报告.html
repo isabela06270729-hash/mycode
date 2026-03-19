@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>评分卡表现性监控报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --primary: #4F6EF7;
+  --primary-light: #EEF1FF;
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+  --purple: #8B5CF6;
+  --cyan: #06B6D4;
+  --orange: #F97316;
+  --bg: #F4F6FB;
+  --card: #FFFFFF;
+  --border: #E5E9F2;
+  --text: #1A2340;
+  --text-2: #6B7A99;
+  --text-3: #9EAAC3;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+.page-wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 40px; }
+
+/* ── TOPBAR ── */
+.page-topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+.breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.breadcrumb a { color: var(--text-2); text-decoration: none; cursor: pointer; }
+.breadcrumb a:hover { color: var(--primary); }
+.breadcrumb .sep { color: #C8D0E0; }
+.breadcrumb .cur { color: var(--text); font-weight: 600; }
+.topbar-spacer { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text-2); transition: all .15s; white-space: nowrap; }
+.btn:hover { background: var(--bg); color: var(--text); }
+.btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+.btn-primary:hover { background: #3A54D4; color: white; }
+.btn svg { width: 14px; height: 14px; }
+
+/* ── PAGE TITLE ── */
+.page-title-row { margin-bottom: 18px; }
+.page-title { font-size: 20px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 0; }
+.report-tag { display: inline-flex; align-items: center; gap: 4px; background: #DCFCE7; color: #15803D; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 20px; margin-left: 10px; }
+.report-tag .dot { width: 5px; height: 5px; border-radius: 50%; background: #15803D; animation: blink 1.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:.3} }
+.page-meta { font-size: 12px; color: var(--text-2); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.meta-item { display: inline-flex; align-items: center; gap: 5px; }
+.meta-key { color: var(--text-3); }
+.meta-val { color: var(--text); font-weight: 500; }
+.meta-sep { color: var(--border); }
+
+/* ── SECTION ── */
+.section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+.section-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-title { font-size: 14px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.section-title::before { content: ''; width: 3px; height: 14px; background: var(--primary); border-radius: 2px; flex-shrink: 0; }
+.section-body { padding: 20px; }
+
+/* ── BASIC INFO TABLE ── */
+.info-table { width: 100%; border-collapse: collapse; }
+.info-table td { padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+.info-table tr:last-child td { border-bottom: none; }
+.info-table .lbl { width: 160px; color: var(--text-2); font-weight: 500; background: #F8F9FC; white-space: nowrap; }
+.info-table .val { color: var(--text); }
+.info-badge { display: inline-flex; align-items: center; gap: 4px; background: var(--primary-light); color: var(--primary); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
+code { background: #F1F5F9; padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-family: 'SF Mono', monospace; color: var(--text); }
+
+/* ── METRIC CARDS ── */
+.metric-cards-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.metric-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.metric-card-name { font-size: 12px; color: var(--text-2); margin-bottom: 10px; font-weight: 500; }
+.metric-card-value { font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; line-height: 1; }
+.metric-card-compare { margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.metric-card-compare span { font-weight: 600; color: var(--text); }
+
+/* ── FILTER CONTROLS ── */
+.filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filter-label { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.filter-group { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.filter-btn { padding: 5px 12px; font-size: 12px; color: var(--text-2); cursor: pointer; border: none; background: transparent; transition: all .12s; white-space: nowrap; }
+.filter-btn:hover { background: #E8ECF5; color: var(--text); }
+.filter-btn.active { background: var(--primary); color: white; }
+.search-wrap { position: relative; }
+.search-wrap svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--text-3); pointer-events: none; }
+.search-input { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px 5px 30px; font-size: 12px; color: var(--text); outline: none; width: 160px; }
+.search-input:focus { border-color: var(--primary); }
+.type-select { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 12px; color: var(--text); outline: none; cursor: pointer; height: 30px; }
+
+/* ── CHARTS GRID ── */
+.charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.chart-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.chart-card-title { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 10px; }
+.chart-canvas-wrap { position: relative; height: 190px; }
+
+/* ── VARIABLE SECTION ── */
+.var-layout { display: flex; gap: 16px; align-items: flex-start; }
+.var-list-panel { width: 272px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card); }
+.var-list-head { display: grid; grid-template-columns: 1fr auto; background: #F0F2F8; border-bottom: 1px solid var(--border); }
+.var-list-head span { padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.var-list-scroll { max-height: 580px; overflow-y: auto; }
+.var-row { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--border); cursor: pointer; transition: background .1s; }
+.var-row:last-child { border-bottom: none; }
+.var-row:hover { background: #EEF1FF; }
+.var-row.selected { background: var(--primary-light); }
+.var-row td, .var-row > div { padding: 9px 12px; font-size: 12px; color: var(--text); }
+.var-name-cell { padding: 9px 12px; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.var-type-cell { padding: 9px 12px; }
+.var-type-badge { display: inline-flex; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.type-str   { background: #FEF3C7; color: #92400E; }
+.type-int   { background: #DBEAFE; color: #1E40AF; }
+.type-float { background: #F3E8FF; color: #6B21A8; }
+.var-empty-row { padding: 20px; text-align: center; font-size: 12px; color: var(--text-3); }
+
+.var-charts-panel { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.var-chart-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.var-chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+.var-chart-title { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.var-chart-canvas-wrap { position: relative; height: 150px; }
+
+/* ── EMPTY OVERLAY ── */
+.empty-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(244,246,251,.88); border-radius: 6px; z-index: 5; }
+.empty-overlay svg { width: 26px; height: 26px; color: var(--text-3); margin-bottom: 6px; }
+.empty-overlay p { font-size: 11px; color: var(--text-2); text-align: center; max-width: 180px; line-height: 1.6; }
+
+/* ── VAR SECTION NOTE (inline in header) ── */
+.var-section-note { display: flex; align-items: flex-start; gap: 7px; max-width: 560px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 7px; padding: 8px 12px; }
+.var-section-note svg { width: 14px; height: 14px; color: #D97706; flex-shrink: 0; margin-top: 1px; }
+.var-section-note span { font-size: 11.5px; color: #92400E; line-height: 1.65; }
+
+/* ── DATE RANGE PICKER ── */
+.date-range-wrap { display: flex; align-items: center; gap: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 3px 10px; }
+.range-select { background: transparent; border: none; outline: none; font-size: 12px; color: var(--text); cursor: pointer; padding: 2px 2px; max-width: 96px; }
+.range-sep { font-size: 12px; color: var(--text-3); }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #C8CDD9; }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- TOPBAR -->
+  <div class="page-topbar">
+    <div class="breadcrumb">
+      <a>模型监控</a><span class="sep">›</span>
+      <a>评分卡监控</a><span class="sep">›</span>
+      <span class="cur">表现性监控报告</span>
+    </div>
+    <div class="topbar-spacer"></div>
+    <button class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      导出报告
+    </button>
+  </div>
+
+  <!-- PAGE TITLE -->
+  <div class="page-title-row">
+    <div class="page-title">
+      AAA评分卡模型
+      <span class="report-tag"><span class="dot"></span>监控中</span>
+    </div>
+    <div class="page-meta">
+      <span class="meta-item"><span class="meta-key">监控报告类型</span><span class="meta-val">表现性监控</span></span>
+      <span class="meta-sep">·</span>
+      <span class="meta-item"><span class="meta-key">最近执行</span><span class="meta-val">2026-03-18 03:00:00</span></span>
+      <span class="meta-sep">·</span>
+      <span class="meta-item"><span class="meta-key">下次执行</span><span class="meta-val">2026-03-25 03:00:00</span></span>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 1: BASIC INFO ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">基本信息</span>
+    </div>
+    <div style="padding:0">
+      <table class="info-table">
+        <tr>
+          <td class="lbl">监控任务名称</td>
+          <td class="val">AAA模型监控</td>
+          <td class="lbl">监控模型名称</td>
+          <td class="val">ConsumerCredit_ScoreCard_v3.2 &nbsp;<span class="info-badge">生产环境</span></td>
+        </tr>
+        <tr>
+          <td class="lbl">监控频率</td>
+          <td class="val">周报</td>
+          <td class="lbl">监控周期</td>
+          <td class="val">2026年1月1日 至 2026年5月31日</td>
+        </tr>
+        <tr>
+          <td class="lbl">监控执行计划</td>
+          <td class="val" colspan="3">
+            每周二 03:00，统计上个自然周表现满30天的样本。
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 2: CORE METRIC CARDS ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">核心指标概览</span>
+      <span style="font-size:11px;color:var(--text-3)">默认展示最新一期（2026.3.2–3.8）的指标结果</span>
+    </div>
+    <div class="section-body">
+      <div class="metric-cards-grid" id="metric-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 3: METRIC TREND CHARTS ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">指标趋势分析</span>
+      <div class="filter-row">
+        <span class="filter-label">时间范围：</span>
+        <div class="filter-group" id="main-time-filter">
+          <button class="filter-btn" onclick="setMainFilter(4)">近4周</button>
+          <button class="filter-btn" onclick="setMainFilter(8)">近8周</button>
+          <button class="filter-btn active" onclick="setMainFilter(12)">近12周</button>
+        </div>
+        <div class="date-range-wrap">
+          <select class="range-select" id="range-start" onchange="setCustomRange()"></select>
+          <span class="range-sep">至</span>
+          <select class="range-select" id="range-end" onchange="setCustomRange()"></select>
+        </div>
+      </div>
+    </div>
+    <div class="section-body">
+      <div class="charts-grid" id="main-charts-grid"></div>
+    </div>
+  </div>
+
+  <!-- ══ SECTION 4: VARIABLE METRICS ══ -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">变量指标监控</span>
+      <div class="var-section-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>数值型变量（int / float）仅可计算 <strong>F 校验</strong>和 <strong>T 校验</strong>；字符型变量仅可计算 <strong>卡方校验</strong>；IV 适用于全部类型。灰色空心圆点表示数据尚未回流，悬浮可查看预计回填时间。</span>
+      </div>
+    </div>
+    <div class="section-body">
+
+      <!-- Filters -->
+      <div style="margin-bottom:14px">
+        <div class="filter-row">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input class="search-input" id="var-search" placeholder="搜索变量名称…" oninput="filterVarList()" />
+          </div>
+          <select class="type-select" id="var-type-filter" onchange="filterVarList()">
+            <option value="">全部类型</option>
+            <option value="str">字符型</option>
+            <option value="int">数值型 int</option>
+            <option value="float">数值型 float</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Left + Right layout -->
+      <div class="var-layout">
+        <!-- Left: variable list -->
+        <div class="var-list-panel">
+          <div class="var-list-head">
+            <span>变量名称</span>
+            <span>数据类型</span>
+          </div>
+          <div class="var-list-scroll" id="var-list-scroll"></div>
+        </div>
+
+        <!-- Right: 4 charts -->
+        <div class="var-charts-panel">
+
+          <!-- IV -->
+          <div class="var-chart-card">
+            <div class="var-chart-header">
+              <span class="var-chart-title">IV（信息量）</span>
+              <div class="filter-group" id="iv-filter">
+                <button class="filter-btn" onclick="setVarFilter('iv',4)">近4周</button>
+                <button class="filter-btn" onclick="setVarFilter('iv',8)">近8周</button>
+                <button class="filter-btn active" onclick="setVarFilter('iv',12)">近12周</button>
+              </div>
+            </div>
+            <div class="var-chart-canvas-wrap">
+              <canvas id="chart-iv"></canvas>
+              <div class="empty-overlay" id="empty-iv" style="display:none">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <p>暂无数据</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- F Test -->
+          <div class="var-chart-card" id="var-card-f">
+            <div class="var-chart-header">
+              <span class="var-chart-title">F 校验（方差分析）</span>
+              <div class="filter-group" id="f-filter">
+                <button class="filter-btn" onclick="setVarFilter('f',4)">近4周</button>
+                <button class="filter-btn" onclick="setVarFilter('f',8)">近8周</button>
+                <button class="filter-btn active" onclick="setVarFilter('f',12)">近12周</button>
+              </div>
+            </div>
+            <div class="var-chart-canvas-wrap">
+              <canvas id="chart-f"></canvas>
+            </div>
+          </div>
+
+          <!-- Chi-square -->
+          <div class="var-chart-card" id="var-card-chi">
+            <div class="var-chart-header">
+              <span class="var-chart-title">卡方校验（Chi-Square）</span>
+              <div class="filter-group" id="chi-filter">
+                <button class="filter-btn" onclick="setVarFilter('chi',4)">近4周</button>
+                <button class="filter-btn" onclick="setVarFilter('chi',8)">近8周</button>
+                <button class="filter-btn active" onclick="setVarFilter('chi',12)">近12周</button>
+              </div>
+            </div>
+            <div class="var-chart-canvas-wrap">
+              <canvas id="chart-chi"></canvas>
+            </div>
+          </div>
+
+          <!-- T Test -->
+          <div class="var-chart-card" id="var-card-t">
+            <div class="var-chart-header">
+              <span class="var-chart-title">T 校验（独立样本 t 检验）</span>
+              <div class="filter-group" id="t-filter">
+                <button class="filter-btn" onclick="setVarFilter('t',4)">近4周</button>
+                <button class="filter-btn" onclick="setVarFilter('t',8)">近8周</button>
+                <button class="filter-btn active" onclick="setVarFilter('t',12)">近12周</button>
+              </div>
+            </div>
+            <div class="var-chart-canvas-wrap">
+              <canvas id="chart-t"></canvas>
+            </div>
+          </div>
+
+        </div><!-- /var-charts-panel -->
+      </div><!-- /var-layout -->
+
+
+    </div>
+  </div>
+
+</div><!-- /page-wrap -->
+
+<script>
+// ══════════════════════════════════════════
+//  DATA SETUP
+// ══════════════════════════════════════════
+
+const NUM_WEEKS   = 12;
+const NUM_PENDING = 2;
+const NUM_ACTUAL  = NUM_WEEKS - NUM_PENDING; // 10
+
+// Seeded LCG for deterministic fake data
+function seededRand(seed) {
+  let s = (seed ^ 0x12345678) >>> 0;
+  return () => {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// Generate week label objects (oldest → newest, total n)
+function generateWeeks(n) {
+  const result = [];
+  const currentMon = new Date(2026, 2, 16); // 2026-03-16 Monday
+  for (let i = n - 1; i >= 0; i--) {
+    const ws = new Date(currentMon);
+    ws.setDate(currentMon.getDate() - i * 7);
+    const we = new Date(ws);
+    we.setDate(ws.getDate() + 6);
+    const fmt = d => `${d.getMonth()+1}.${d.getDate()}`;
+    const isPending = (i < NUM_PENDING);
+    result.push({
+      label: `${fmt(ws)}-${fmt(we)}`,
+      isPending,
+      fillDate: isPending ? (i === 1 ? '2026-03-25' : '2026-04-01') : null,
+    });
+  }
+  return result;
+}
+
+const ALL_WEEKS = generateWeeks(NUM_WEEKS);
+
+// ── Core metrics ── (AUC、KS 排最前)
+const METRICS = [
+  { key:'auc',       label:'AUC',              color:'#8B5CF6', unit:'',
+    actual:  [0.712,0.718,0.721,0.735,0.729,0.738,0.741,0.743,0.739,0.744], pending:[0.740,0.742],
+    fmt: v => v.toFixed(3) },
+  { key:'ks',        label:'KS',               color:'#22C55E', unit:'',
+    actual:  [0.278,0.285,0.289,0.305,0.298,0.312,0.308,0.315,0.310,0.319], pending:[0.314,0.318],
+    fmt: v => v.toFixed(3) },
+  { key:'scoreAvg',  label:'分数分布（均值）',  color:'#06B6D4', unit:'分',
+    actual:  [568,572,575,581,579,584,582,586,583,587],  pending:[585,588],
+    fmt: v => v.toFixed(0) },
+  { key:'passRate',  label:'通过率',           color:'#4F6EF7', unit:'%',
+    actual:  [63.4,64.8,65.2,66.7,66.3,67.8,67.1,68.3,67.9,68.5], pending:[68.2,68.8],
+    fmt: v => v.toFixed(1)+'%' },
+  { key:'rejectRate',label:'拒绝率',           color:'#EF4444', unit:'%',
+    actual:  [36.6,35.2,34.8,33.3,33.7,32.2,32.9,31.7,32.1,31.5], pending:[31.8,31.2],
+    fmt: v => v.toFixed(1)+'%' },
+  { key:'badDebt',   label:'坏账率',           color:'#F59E0B', unit:'%',
+    actual:  [2.31,2.28,2.25,2.19,2.22,2.18,2.15,2.14,2.16,2.12], pending:[2.13,2.11],
+    fmt: v => v.toFixed(2)+'%' },
+  { key:'logLoss',   label:'LogLoss',          color:'#F97316', unit:'',
+    actual:  [0.421,0.408,0.397,0.381,0.389,0.372,0.364,0.358,0.363,0.351], pending:[0.354,0.347],
+    fmt: v => v.toFixed(3) },
+];
+
+// Cards: AUC、KS 排最前（共6项，不含 scoreAvg）
+const CARD_KEYS = ['auc','ks','passRate','rejectRate','logLoss','badDebt'];
+
+// ── Variables ──
+const VARIABLES = [
+  {name:'occupation',    label:'职业类型',    type:'str'},
+  {name:'education',     label:'学历等级',    type:'str'},
+  {name:'city_tier',     label:'城市等级',    type:'str'},
+  {name:'marital_status',label:'婚姻状况',    type:'str'},
+  {name:'housing_type',  label:'住房情况',    type:'str'},
+  {name:'age',           label:'年龄',        type:'int'},
+  {name:'credit_inquiries',label:'信贷查询次数',type:'int'},
+  {name:'loan_count',    label:'贷款笔数',    type:'int'},
+  {name:'work_years',    label:'工作年限',    type:'int'},
+  {name:'credit_cards',  label:'信用卡数量',  type:'int'},
+  {name:'monthly_income',label:'月收入',      type:'float'},
+  {name:'debt_ratio',    label:'负债比率',    type:'float'},
+  {name:'credit_limit',  label:'授信额度',    type:'float'},
+  {name:'avg_balance',   label:'平均余额',    type:'float'},
+  {name:'payment_ratio', label:'还款率',      type:'float'},
+];
+
+const VAR_CHART_DEFS = [
+  { key:'iv',  label:'IV 值',    color:'#4F6EF7', appliesTo:['str','int','float'],
+    base: v => 0.06 + v*0.35, scale: 1 },
+  { key:'f',   label:'F 统计量', color:'#8B5CF6', appliesTo:['int','float'],
+    base: v => 8 + v*60, scale: 1 },
+  { key:'chi', label:'卡方统计量',color:'#22C55E', appliesTo:['str'],
+    base: v => 15 + v*120, scale: 1 },
+  { key:'t',   label:'T 统计量', color:'#F97316', appliesTo:['int','float'],
+    base: v => 1.5 + v*8, scale: 1 },
+];
+
+function genVarData(varName, chartKey) {
+  const nameSeed = varName.split('').reduce((a,c,i)=>a+c.charCodeAt(0)*(i+1),0);
+  const keySeed  = chartKey.split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  const rand = seededRand(nameSeed * 31 + keySeed * 17);
+  const def = VAR_CHART_DEFS.find(d=>d.key===chartKey);
+  const baseVal = def.base(rand());
+  const actual = [];
+  for (let i = 0; i < NUM_ACTUAL; i++) {
+    const noise = (rand()-0.5)*baseVal*0.14;
+    const drift = (rand()-0.49)*baseVal*0.012*i;
+    actual.push(parseFloat(Math.max(0, baseVal+noise+drift).toFixed(4)));
+  }
+  const pending = [
+    parseFloat(Math.max(0, actual[actual.length-1]+(rand()-0.5)*baseVal*0.07).toFixed(4)),
+    parseFloat(Math.max(0, actual[actual.length-1]+(rand()-0.5)*baseVal*0.07).toFixed(4)),
+  ];
+  return { actual, pending };
+}
+
+// ══════════════════════════════════════════
+//  CHART FACTORY
+// ══════════════════════════════════════════
+
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+Chart.defaults.color = '#6B7A99';
+
+const chartMap = {}; // canvasId → Chart instance
+
+function sliceData(actual, pending, nWeeks) {
+  // total 12 weeks: first 10 actual, last 2 pending
+  const totalActual = actual.length;   // 10
+  const totalPend   = pending.length;  // 2
+  const total = totalActual + totalPend; // 12
+
+  const startIdx = total - nWeeks;          // e.g. for 4 weeks: start=8
+  const actualStart = Math.max(0, startIdx);
+  const actualSlice = actual.slice(actualStart); // might be shorter if startIdx>= actual.length
+  const pendSlice   = pending.slice(Math.max(0, startIdx - totalActual));
+
+  const numA = actualSlice.length;
+  const numP = pendSlice.length;
+
+  const lineData = [...actualSlice, ...Array(numP).fill(null)];
+  const pendData = [...Array(numA).fill(null), ...pendSlice];
+  return { lineData, pendData };
+}
+
+function makeTooltipConfig(weeks) {
+  return {
+    mode: 'index',
+    intersect: false,
+    backgroundColor: 'rgba(26,35,64,.92)',
+    titleColor: '#fff',
+    bodyColor: 'rgba(255,255,255,.82)',
+    borderColor: 'rgba(255,255,255,.12)',
+    borderWidth: 1,
+    padding: 10,
+    cornerRadius: 8,
+    filter: item => item.raw !== null && item.raw !== undefined,
+    callbacks: {
+      title: items => `统计周期：${weeks[items[0].dataIndex]?.label ?? ''}`,
+      label: ctx => {
+        if (ctx.dataset._isPending) {
+          const w = weeks[ctx.dataIndex];
+          return [
+            `当前状态：待回流`,
+            `预计回填时间：${w?.fillDate ?? '待定'}`,
+          ];
+        }
+        return `${ctx.dataset.label}：${ctx.parsed.y}`;
+      },
+    },
+  };
+}
+
+function buildChart(canvasId, label, color, actual, pending, nWeeks, yTickFmt) {
+  if (chartMap[canvasId]) { chartMap[canvasId].destroy(); }
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+
+  const weeks = ALL_WEEKS.slice(NUM_WEEKS - nWeeks);
+  const { lineData, pendData } = sliceData(actual, pending, nWeeks);
+
+  chartMap[canvasId] = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: weeks.map(w => w.label),
+      datasets: [
+        {
+          label,
+          data: lineData,
+          borderColor: color,
+          backgroundColor: color + '14',
+          borderWidth: 2,
+          pointRadius: 3.5,
+          pointBackgroundColor: color,
+          pointHoverRadius: 5,
+          tension: 0.3,
+          spanGaps: false,
+          fill: true,
+          _isPending: false,
+        },
+        {
+          label: '待回流',
+          data: pendData,
+          borderColor: 'transparent',
+          backgroundColor: '#fff',
+          pointBackgroundColor: '#fff',
+          pointBorderColor: '#9CA3AF',
+          pointBorderWidth: 2,
+          pointRadius: 5.5,
+          pointHoverRadius: 7,
+          showLine: false,
+          spanGaps: false,
+          _isPending: true,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 280 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: makeTooltipConfig(weeks),
+      },
+      scales: {
+        x: {
+          grid: { color: '#E9EDF5', drawTicks: false },
+          ticks: { font: { size: 10 }, maxRotation: 40, minRotation: 0 },
+          border: { dash: [3,3], display: false },
+        },
+        y: {
+          grid: { color: '#E9EDF5' },
+          ticks: {
+            font: { size: 10 },
+            callback: yTickFmt || (v => v),
+          },
+          border: { display: false },
+        },
+      },
+    },
+  });
+}
+
+// ══════════════════════════════════════════
+//  RENDER FUNCTIONS
+// ══════════════════════════════════════════
+
+// Metric cards
+function renderMetricCards() {
+  const grid = document.getElementById('metric-cards-grid');
+  grid.innerHTML = CARD_KEYS.map(key => {
+    const m = METRICS.find(x => x.key === key);
+    const cur  = m.actual[NUM_ACTUAL - 1];
+    const prev = m.actual[NUM_ACTUAL - 2];
+    const diff = cur - prev;
+    const sign = diff >= 0 ? '+' : '';
+    let diffStr;
+    if (key === 'auc' || key === 'ks' || key === 'logLoss') diffStr = sign + diff.toFixed(3);
+    else if (key === 'badDebt') diffStr = sign + diff.toFixed(2) + '%';
+    else diffStr = sign + diff.toFixed(1) + '%';
+    return `
+    <div class="metric-card">
+      <div class="metric-card-name">${m.label}</div>
+      <div class="metric-card-value">${m.fmt(cur)}</div>
+      <div class="metric-card-compare">较上期 <span>${diffStr}</span></div>
+    </div>`;
+  }).join('');
+}
+
+// Main charts grid (6 charts)
+function renderMainChartsGrid() {
+  const grid = document.getElementById('main-charts-grid');
+  grid.innerHTML = METRICS.map(m => `
+    <div class="chart-card">
+      <div class="chart-card-title">${m.label}</div>
+      <div class="chart-canvas-wrap"><canvas id="main-${m.key}"></canvas></div>
+    </div>`).join('');
+}
+
+let mainWeeks = 12;
+// Custom range state: null means use mainWeeks shortcut
+let customRangeStart = null; // index into ALL_WEEKS
+let customRangeEnd   = null;
+
+// Populate start/end selects with all week labels
+function initRangeSelects() {
+  const startSel = document.getElementById('range-start');
+  const endSel   = document.getElementById('range-end');
+  ALL_WEEKS.forEach((w, i) => {
+    const o1 = new Option(w.label, i);
+    const o2 = new Option(w.label, i);
+    startSel.appendChild(o1);
+    endSel.appendChild(o2);
+  });
+  // Default: first week → last week (full 12-week range)
+  startSel.value = '0';
+  endSel.value   = String(NUM_WEEKS - 1);
+}
+
+function setCustomRange() {
+  const s = parseInt(document.getElementById('range-start').value);
+  const e = parseInt(document.getElementById('range-end').value);
+  if (s > e) {
+    // Clamp: keep end >= start
+    document.getElementById('range-end').value = String(s);
+    return setCustomRange();
+  }
+  customRangeStart = s;
+  customRangeEnd   = e;
+  renderAllMainChartsCustom(s, e);
+}
+
+function renderAllMainChartsCustom(startIdx, endIdx) {
+  const weeks = ALL_WEEKS.slice(startIdx, endIdx + 1);
+  METRICS.forEach(m => {
+    const canvasId = `main-${m.key}`;
+    if (chartMap[canvasId]) chartMap[canvasId].destroy();
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    // Map weeks to data values
+    const lineData = weeks.map((w, relI) => {
+      const absI = startIdx + relI;
+      if (w.isPending) return null;
+      // absI maps to m.actual: actual covers indices 0..(NUM_ACTUAL-1)
+      return absI < NUM_ACTUAL ? m.actual[absI] : null;
+    });
+    const pendData = weeks.map((w, relI) => {
+      const absI = startIdx + relI;
+      if (!w.isPending) return null;
+      const pendIdx = absI - NUM_ACTUAL;
+      return pendIdx >= 0 && pendIdx < m.pending.length ? m.pending[pendIdx] : null;
+    });
+
+    const tickFmt = (m.unit === '%') ? (v => v + '%') :
+                    (m.unit === '分') ? (v => v + '分') : null;
+
+    chartMap[canvasId] = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: weeks.map(w => w.label),
+        datasets: [
+          {
+            label: m.label,
+            data: lineData,
+            borderColor: m.color,
+            backgroundColor: m.color + '14',
+            borderWidth: 2,
+            pointRadius: 3.5,
+            pointBackgroundColor: m.color,
+            pointHoverRadius: 5,
+            tension: 0.3,
+            spanGaps: false,
+            fill: true,
+            _isPending: false,
+          },
+          {
+            label: '待回流',
+            data: pendData,
+            borderColor: 'transparent',
+            backgroundColor: '#fff',
+            pointBackgroundColor: '#fff',
+            pointBorderColor: '#9CA3AF',
+            pointBorderWidth: 2,
+            pointRadius: 5.5,
+            pointHoverRadius: 7,
+            showLine: false,
+            spanGaps: false,
+            _isPending: true,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 280 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: makeTooltipConfig(weeks),
+        },
+        scales: {
+          x: {
+            grid: { color: '#E9EDF5', drawTicks: false },
+            ticks: { font: { size: 10 }, maxRotation: 40, minRotation: 0 },
+            border: { dash: [3,3], display: false },
+          },
+          y: {
+            grid: { color: '#E9EDF5' },
+            ticks: { font: { size: 10 }, callback: tickFmt || (v => v) },
+            border: { display: false },
+          },
+        },
+      },
+    });
+  });
+}
+
+function renderAllMainCharts(nWeeks) {
+  METRICS.forEach(m => {
+    const tickFmt = (m.unit === '%') ? (v => v + '%') :
+                    (m.unit === '分') ? (v => v + '分') : null;
+    buildChart(`main-${m.key}`, m.label, m.color, m.actual, m.pending, nWeeks, tickFmt);
+  });
+}
+
+function setMainFilter(n) {
+  mainWeeks = n;
+  document.querySelectorAll('#main-time-filter .filter-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.includes(n+'周'));
+  });
+  renderAllMainCharts(n);
+}
+
+// ── Variable list ──
+const varFilterWeeks = { iv:12, f:12, chi:12, t:12 };
+let selectedVar = VARIABLES[0];
+let filteredVars = [...VARIABLES];
+
+const TYPE_LABEL = { str:'字符型', int:'int', float:'float' };
+const TYPE_CLS   = { str:'type-str', int:'type-int', float:'type-float' };
+
+function renderVarList() {
+  const scroll = document.getElementById('var-list-scroll');
+  if (!filteredVars.length) {
+    scroll.innerHTML = `<div class="var-empty-row">无匹配变量</div>`;
+    return;
+  }
+  scroll.innerHTML = filteredVars.map(v => `
+    <div class="var-row${v.name === selectedVar?.name ? ' selected' : ''}" onclick="selectVar('${v.name}')">
+      <div class="var-name-cell" title="${v.name}">${v.label}</div>
+      <div class="var-type-cell"><span class="var-type-badge ${TYPE_CLS[v.type]}">${TYPE_LABEL[v.type]}</span></div>
+    </div>`).join('');
+}
+
+function filterVarList() {
+  const q    = document.getElementById('var-search').value.trim().toLowerCase();
+  const type = document.getElementById('var-type-filter').value;
+  filteredVars = VARIABLES.filter(v => {
+    const matchQ    = !q || v.label.includes(q) || v.name.includes(q);
+    const matchType = !type || v.type === type;
+    return matchQ && matchType;
+  });
+  renderVarList();
+}
+
+function selectVar(name) {
+  selectedVar = VARIABLES.find(v => v.name === name);
+  renderVarList();
+  renderAllVarCharts();
+}
+
+// ── Variable charts ──
+function renderAllVarCharts() {
+  if (!selectedVar) return;
+  VAR_CHART_DEFS.forEach(def => {
+    const canvasId = `chart-${def.key}`;
+    const applies  = def.appliesTo.includes(selectedVar.type);
+
+    // Show/hide entire card (IV card has no id-based toggle — always shown)
+    const card = document.getElementById(`var-card-${def.key}`);
+    if (card) card.style.display = applies ? '' : 'none';
+
+    if (applies) {
+      const data = genVarData(selectedVar.name, def.key);
+      buildChart(canvasId, def.label, def.color, data.actual, data.pending, varFilterWeeks[def.key]);
+    }
+  });
+}
+
+function setVarFilter(chartKey, n) {
+  varFilterWeeks[chartKey] = n;
+  document.querySelectorAll(`#${chartKey}-filter .filter-btn`).forEach(b => {
+    b.classList.toggle('active', b.textContent.includes(n+'周'));
+  });
+  // Re-render just this chart
+  const def = VAR_CHART_DEFS.find(d => d.key === chartKey);
+  const applies = def.appliesTo.includes(selectedVar?.type);
+  if (selectedVar && applies) {
+    const data = genVarData(selectedVar.name, chartKey);
+    buildChart(`chart-${chartKey}`, def.label, def.color, data.actual, data.pending, n);
+  }
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  renderMetricCards();
+  renderMainChartsGrid();
+  renderVarList();
+  initRangeSelects();
+  // Defer chart init so canvases are in DOM
+  requestAnimationFrame(() => {
+    renderAllMainCharts(12);
+    renderAllVarCharts();
+  });
+});
+</script>
+</body>
+</html>
