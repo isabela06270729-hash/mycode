@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>评分卡监控配置</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", Arial, sans-serif; font-size: 14px; color: #262626; background: #f0f2f5; min-height: 100vh; }
+
+    /* ===== Layout ===== */
+    .page-header { background: #fff; border-bottom: 1px solid #e8e8e8; padding: 0 32px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    .page-header-left { display: flex; align-items: center; gap: 12px; }
+    .breadcrumb { font-size: 12px; color: #8c8c8c; }
+    .breadcrumb a { color: #8c8c8c; text-decoration: none; }
+    .breadcrumb a:hover { color: #1677ff; }
+    .page-title { font-size: 16px; font-weight: 600; color: #262626; }
+    .header-divider { width: 1px; height: 20px; background: #e8e8e8; }
+    .page-body { max-width: 1000px; margin: 24px auto; padding: 0 24px 88px; }
+
+    /* ===== Card ===== */
+    .card { background: #fff; border-radius: 8px; border: 1px solid #e8e8e8; margin-bottom: 16px; }
+    .card-header { padding: 16px 24px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 10px; }
+    .card-header h2 { font-size: 15px; font-weight: 600; color: #262626; }
+    .card-header .subtitle { font-size: 12px; color: #8c8c8c; margin-left: auto; }
+    .card-body { padding: 20px 24px; }
+    .section-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #1677ff; color: #fff; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+
+    /* ===== Forms ===== */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; }
+    .form-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .form-item { display: flex; flex-direction: column; gap: 6px; }
+    .form-item.span-2 { grid-column: span 2; }
+    label.form-label { font-size: 13px; color: #595959; font-weight: 500; }
+    label.form-label .req { color: #ff4d4f; margin-left: 2px; }
+    .form-control { height: 34px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 0 11px; font-size: 13px; color: #262626; background: #fff; outline: none; transition: border-color .2s, box-shadow .2s; width: 100%; }
+    .form-control:focus { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22,119,255,.1); }
+    textarea.form-control { height: 76px; padding: 8px 11px; resize: vertical; line-height: 1.5; }
+    select.form-control { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%238c8c8c' stroke-width='1.5' d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; padding-right: 28px; }
+    .form-hint { font-size: 12px; color: #8c8c8c; }
+
+    /* ===== Search Select ===== */
+    .ss-wrap { position: relative; }
+    .ss-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 11px; color: #8c8c8c; }
+    .ss-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.12); z-index: 300; max-height: 200px; overflow-y: auto; display: none; }
+    .ss-list.open { display: block; }
+    .ss-item { padding: 8px 12px; cursor: pointer; font-size: 13px; color: #262626; }
+    .ss-item:hover { background: #f0f7ff; color: #1677ff; }
+    .ss-empty { padding: 12px; text-align: center; color: #8c8c8c; font-size: 13px; }
+
+    /* ===== Frequency Tabs ===== */
+    .freq-tabs { display: flex; gap: 8px; margin-top: 8px; }
+    .freq-tab { padding: 6px 18px; border-radius: 6px; border: 1px solid #d9d9d9; background: #fff; font-size: 13px; color: #595959; cursor: pointer; transition: all .2s; }
+    .freq-tab:hover { border-color: #1677ff; color: #1677ff; }
+    .freq-tab.active { background: #1677ff; border-color: #1677ff; color: #fff; }
+
+    /* ===== Rule Config ===== */
+    .rule-box { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 8px; padding: 16px 20px; margin-top: 8px; }
+    .rule-text { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; line-height: 2.2; font-size: 13px; color: #595959; }
+    .rl { font-weight: 600; color: #262626; }
+    .ii { height: 30px; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0 8px; font-size: 13px; outline: none; background: #fff; transition: border-color .2s; color: #262626; }
+    .ii:focus { border-color: #1677ff; }
+    .ii-date { width: 140px; }
+    .ii-num { width: 68px; text-align: center; }
+    .ii-time { width: 88px; }
+    .ii-sel { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%238c8c8c' stroke-width='1.5' d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 6px center / 11px; padding: 0 22px 0 8px; cursor: pointer; }
+
+    /* ===== Preview ===== */
+    .preview-box { margin-top: 14px; background: #f0f7ff; border: 1px solid #bae0ff; border-radius: 8px; padding: 14px 18px; }
+    .preview-title { font-size: 12px; font-weight: 600; color: #1677ff; margin-bottom: 8px; }
+    .preview-item { font-size: 13px; color: #434343; line-height: 1.9; display: flex; align-items: baseline; gap: 6px; }
+    .preview-item::before { content: "●"; color: #1677ff; font-size: 8px; flex-shrink: 0; }
+
+    /* ===== Baseline ===== */
+    .baseline-row { display: flex; gap: 0; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 8px; overflow: hidden; }
+    .bl-item { flex: 1; padding: 14px 20px; border-right: 1px solid #f0f0f0; }
+    .bl-item:last-child { border-right: none; }
+    .bl-label { font-size: 12px; color: #8c8c8c; margin-bottom: 4px; }
+    .bl-value { font-size: 15px; font-weight: 600; color: #262626; }
+
+    /* ===== Metrics ===== */
+    .metrics-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .metric-chip { display: flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 20px; border: 1px solid #d9d9d9; background: #fafafa; font-size: 13px; color: #595959; cursor: pointer; transition: all .2s; user-select: none; }
+    .metric-chip:has(input:checked) { background: #e6f4ff; border-color: #91caff; color: #1677ff; }
+    .metric-chip input[type=checkbox] { width: 14px; height: 14px; accent-color: #1677ff; cursor: pointer; }
+
+    /* ===== Toggle ===== */
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; }
+    .toggle { position: relative; width: 38px; height: 20px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; inset: 0; background: #d9d9d9; border-radius: 10px; cursor: pointer; transition: background .2s; }
+    .toggle-slider::before { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .toggle input:checked + .toggle-slider { background: #1677ff; }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+    .toggle-text { font-size: 13px; color: #8c8c8c; }
+    .toggle input:checked ~ .toggle-text { color: #1677ff; }
+
+    /* ===== Alert ===== */
+    .alert-card { border: 1px solid #e8e8e8; border-radius: 8px; padding: 18px 20px; margin-bottom: 12px; background: #fff; }
+    .alert-card-head { display: flex; align-items: center; margin-bottom: 14px; }
+    .alert-no { font-size: 13px; font-weight: 600; color: #262626; }
+    .match-btns { display: flex; gap: 8px; margin: 8px 0 10px; }
+    .match-btn { padding: 5px 14px; border-radius: 4px; border: 1px solid #d9d9d9; background: #fff; font-size: 13px; cursor: pointer; color: #595959; transition: all .2s; }
+    .match-btn.active { background: #e6f4ff; border-color: #91caff; color: #1677ff; }
+    .cond-list { display: flex; flex-direction: column; gap: 8px; }
+    .cond-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .cond-sel { height: 32px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; outline: none; cursor: pointer; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%238c8c8c' stroke-width='1.5' d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 6px center / 11px; padding: 0 22px 0 8px; color: #262626; transition: border-color .2s; }
+    .cond-sel:focus { border-color: #1677ff; }
+    .cond-metric-sel { width: 140px; }
+    .cond-op-sel { width: 150px; }
+    .cond-val-input { height: 32px; width: 90px; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0 8px; font-size: 13px; outline: none; transition: border-color .2s; color: #262626; }
+    .cond-val-input:focus { border-color: #1677ff; }
+    .cond-between { display: flex; align-items: center; gap: 6px; }
+    .cond-between input { height: 32px; width: 82px; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0 8px; font-size: 13px; outline: none; color: #262626; transition: border-color .2s; }
+    .cond-between input:focus { border-color: #1677ff; }
+    .cond-between span { color: #8c8c8c; font-size: 12px; }
+    .cond-del { width: 24px; height: 24px; border: none; background: none; cursor: pointer; color: #bfbfbf; font-size: 15px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: all .2s; flex-shrink: 0; }
+    .cond-del:hover { color: #ff4d4f; background: #fff1f0; }
+    .btn-add-cond { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px dashed #d9d9d9; border-radius: 6px; background: none; cursor: pointer; color: #1677ff; font-size: 13px; margin-top: 8px; transition: all .2s; }
+    .btn-add-cond:hover { border-color: #1677ff; background: #f0f7ff; }
+    .btn-add-alert { width: 100%; border: 1px dashed #d9d9d9; border-radius: 8px; background: none; padding: 12px; cursor: pointer; color: #1677ff; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all .2s; margin-top: 4px; }
+    .btn-add-alert:hover { border-color: #1677ff; background: #f0f7ff; }
+
+    /* Level buttons */
+    .level-btns { display: flex; gap: 8px; }
+    .lv-btn { padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; transition: all .2s; border: 1px solid #d9d9d9; background: #fff; color: #595959; }
+    .lv-btn.critical { border-color: #ff4d4f; color: #ff4d4f; }
+    .lv-btn.critical.active { background: #ff4d4f; color: #fff; }
+    .lv-btn.warning { border-color: #faad14; color: #faad14; }
+    .lv-btn.warning.active { background: #faad14; color: #fff; }
+    .lv-btn.info { border-color: #52c41a; color: #52c41a; }
+    .lv-btn.info.active { background: #52c41a; color: #fff; }
+
+    /* ===== Alert Methods ===== */
+    .method-checks { display: flex; gap: 20px; margin-bottom: 14px; }
+    .mcb { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #595959; }
+    .mcb input { width: 15px; height: 15px; accent-color: #1677ff; cursor: pointer; }
+    .method-fields { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 8px; padding: 14px 16px; margin-top: 4px; display: none; }
+    .method-fields.show { display: block; }
+
+    /* ===== Buttons ===== */
+    .btn { height: 34px; padding: 0 18px; border-radius: 6px; font-size: 13px; cursor: pointer; transition: all .2s; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .btn-primary { background: #1677ff; border-color: #1677ff; color: #fff; }
+    .btn-primary:hover { background: #4096ff; border-color: #4096ff; }
+    .btn-default { background: #fff; border-color: #d9d9d9; color: #595959; }
+    .btn-default:hover { border-color: #1677ff; color: #1677ff; }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 12px; }
+    .btn-danger-ghost { background: #fff; border-color: #ff4d4f; color: #ff4d4f; }
+    .btn-danger-ghost:hover { background: #fff1f0; }
+    .footer-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e8e8e8; padding: 12px 32px; display: flex; justify-content: flex-end; gap: 10px; z-index: 100; }
+
+    /* ===== Modal ===== */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .overlay.show { opacity: 1; pointer-events: all; }
+    .modal { background: #fff; border-radius: 10px; width: 780px; max-width: 92vw; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 16px 64px rgba(0,0,0,.2); transform: translateY(16px); transition: transform .2s; }
+    .overlay.show .modal { transform: translateY(0); }
+    .modal-header { padding: 18px 24px 16px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .modal-header h3 { font-size: 15px; font-weight: 600; }
+    .modal-close { width: 28px; height: 28px; border: none; background: none; cursor: pointer; color: #8c8c8c; font-size: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: all .2s; }
+    .modal-close:hover { background: #f5f5f5; color: #262626; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 18px 24px; }
+    .modal-footer { padding: 14px 24px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0; }
+
+    /* ===== Data Mapping ===== */
+    .map-summary { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 13px; color: #595959; }
+    .mbadge { padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+    .mbadge-p { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+    .mbadge-d { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+    .map-zone { border: 1px solid #f0f0f0; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+    .map-zone-hd { padding: 10px 16px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+    .map-zone-hd.pend-hd { background: #fff7e6; color: #d46b08; }
+    .map-zone-hd.done-hd { background: #f6ffed; color: #389e0d; }
+    .map-zone-hd .z-cnt { font-size: 12px; font-weight: 400; opacity: .8; }
+    .map-zone-hd .z-arrow { margin-left: auto; transition: transform .2s; font-size: 11px; }
+    .map-zone-hd.collapsed .z-arrow { transform: rotate(-90deg); }
+    .map-zone-bd { background: #fff; }
+    .map-col-head { display: grid; grid-template-columns: 1fr 28px 1fr 36px; gap: 8px; padding: 8px 16px; border-bottom: 1px solid #f5f5f5; }
+    .map-col-head span { font-size: 11px; color: #8c8c8c; font-weight: 500; }
+    .map-row { display: grid; grid-template-columns: 1fr 28px 1fr 36px; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #f7f7f7; }
+    .map-row:first-child { border-top: none; }
+    .map-field-name { font-size: 13px; color: #262626; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+    .field-tag { font-size: 11px; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+    .field-tag-auto { background: #e6f4ff; color: #1677ff; border: 1px solid #91caff; }
+    .field-tag-manual { background: #e6fffb; color: #13c2c2; border: 1px solid #87e8de; }
+    .map-arrow-icon { text-align: center; color: #d9d9d9; font-size: 14px; }
+    .map-arrow-icon.done { color: #52c41a; }
+    .map-sel { width: 100%; height: 32px; border: 1px solid #d9d9d9; border-radius: 4px; padding: 0 22px 0 8px; font-size: 13px; outline: none; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%238c8c8c' stroke-width='1.5' d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 6px center / 11px; cursor: pointer; color: #262626; transition: border-color .2s; }
+    .map-sel:focus { border-color: #1677ff; }
+    .map-sel.mapped { border-color: #52c41a; background-color: #f6ffed; }
+    .map-unlink { width: 24px; height: 24px; border: none; background: none; cursor: pointer; color: #bfbfbf; font-size: 14px; border-radius: 4px; transition: all .2s; display: flex; align-items: center; justify-content: center; }
+    .map-unlink:hover { color: #ff4d4f; background: #fff1f0; }
+
+    /* ===== Misc ===== */
+    .hidden { display: none !important; }
+    .mt8 { margin-top: 8px; }
+    .mt12 { margin-top: 12px; }
+    .mt16 { margin-top: 16px; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d9d9d9; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ===== Header ===== -->
+<div class="page-header">
+  <div class="page-header-left">
+    <span class="breadcrumb"><a href="#">模型管理</a> / <a href="#">监控中心</a> / 新建监控</span>
+    <div class="header-divider"></div>
+    <span class="page-title">评分卡监控配置</span>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <button class="btn btn-default">保存草稿</button>
+    <button class="btn btn-primary">发布监控</button>
+  </div>
+</div>
+
+<div class="page-body">
+
+  <!-- ===== 一、基本信息 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">1</span>
+      <h2>基本信息</h2>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-item">
+          <label class="form-label">任务名称<span class="req">*</span></label>
+          <input type="text" class="form-control" id="taskName" placeholder="请输入任务名称">
+        </div>
+        <div class="form-item">
+          <label class="form-label">模型类型<span class="req">*</span></label>
+          <select class="form-control" id="modelType" onchange="onModelTypeChange()">
+            <option value="">请选择模型类型</option>
+            <option value="scorecard">评分卡模型</option>
+            <option value="multiclass">多分类模型</option>
+          </select>
+        </div>
+        <div class="form-item span-2">
+          <label class="form-label">任务描述</label>
+          <textarea class="form-control" id="taskDesc" placeholder="请输入任务描述（选填）"></textarea>
+        </div>
+        <div class="form-item">
+          <label class="form-label">模型名称<span class="req">*</span></label>
+          <div class="ss-wrap" id="ssWrap">
+            <input type="text" class="form-control" id="ssInput" placeholder="请先选择模型类型" readonly
+              onclick="ssFocus()" oninput="ssFilter(this.value)" autocomplete="off">
+            <span class="ss-arrow">▾</span>
+            <div class="ss-list" id="ssList"></div>
+          </div>
+        </div>
+        <div class="form-item">
+          <label class="form-label">模型版本<span class="req">*</span></label>
+          <select class="form-control" id="modelVersion" disabled onchange="onVersionChange()">
+            <option value="">请先选择模型名称</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 二、模型表现性监控 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">2</span>
+      <h2>模型表现性监控</h2>
+    </div>
+    <div class="card-body">
+      <div class="form-item" style="margin-bottom:16px;">
+        <label class="form-label">监控频率<span class="req">*</span></label>
+        <div class="freq-tabs">
+          <button class="freq-tab active" data-freq="daily" onclick="setFreq('daily',this)">日报</button>
+          <button class="freq-tab" data-freq="weekly" onclick="setFreq('weekly',this)">周报</button>
+          <button class="freq-tab" data-freq="monthly" onclick="setFreq('monthly',this)">月报</button>
+        </div>
+      </div>
+
+      <label class="form-label">监控规则<span class="req">*</span></label>
+      <div class="rule-box">
+        <!-- 日报 -->
+        <div id="rule-daily">
+          <div class="rule-text">
+            <span class="rl">配置：</span>
+            <span>在</span>
+            <input type="date" class="ii ii-date" id="d-s" onchange="updatePreview()">
+            <span>至</span>
+            <input type="date" class="ii ii-date" id="d-e" onchange="updatePreview()">
+            <span>期间，系统每日</span>
+            <input type="time" class="ii ii-time" id="d-t" value="18:00" onchange="updatePreview()">
+            <span>自动提取表现期满</span>
+            <input type="number" class="ii ii-num" id="d-n" value="30" min="1" oninput="updatePreview()">
+            <span>天的样本，生成当日表现报告。</span>
+          </div>
+        </div>
+        <!-- 周报 -->
+        <div id="rule-weekly" class="hidden">
+          <div class="rule-text">
+            <span class="rl">配置：</span>
+            <span>在</span>
+            <input type="date" class="ii ii-date" id="w-s" onchange="updatePreview()">
+            <span>至</span>
+            <input type="date" class="ii ii-date" id="w-e" onchange="updatePreview()">
+            <span>期间，系统每周</span>
+            <select class="ii ii-sel" id="w-wd" onchange="updatePreview()">
+              <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+              <option value="4">周四</option><option value="5" selected>周五</option>
+              <option value="6">周六</option><option value="0">周日</option>
+            </select>
+            <span>自动汇总过去 7 天内满</span>
+            <input type="number" class="ii ii-num" id="w-n" value="30" min="1" oninput="updatePreview()">
+            <span>天表现期的所有样本，生成周度监控报告。</span>
+          </div>
+        </div>
+        <!-- 月报 -->
+        <div id="rule-monthly" class="hidden">
+          <div class="rule-text">
+            <span class="rl">配置：</span>
+            <span>在</span>
+            <input type="date" class="ii ii-date" id="m-s" onchange="updatePreview()">
+            <span>至</span>
+            <input type="date" class="ii ii-date" id="m-e" onchange="updatePreview()">
+            <span>期间，系统每月</span>
+            <select class="ii ii-sel" id="m-d" onchange="updatePreview()" style="width:92px;">
+              <option value="last">最后一天</option>
+              <script>for(var i=1;i<=28;i++) document.write('<option value="'+i+'">'+i+'日</option>');</script>
+            </select>
+            <span>自动汇总上个自然月内满</span>
+            <input type="number" class="ii ii-num" id="m-n" value="30" min="1" oninput="updatePreview()">
+            <span>天表现期的所有样本，生成月度监控报告。</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-box">
+        <div class="preview-title">⏱ 时间预览</div>
+        <div class="preview-item" id="pv-report">首份报告生成：—</div>
+        <div class="preview-item" id="pv-sample">监控对象样本：—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 三、基准数据 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">3</span>
+      <h2>基准数据</h2>
+      <span class="subtitle">模型训练引用数据（只读）</span>
+    </div>
+    <div class="card-body">
+      <div class="baseline-row" id="baselineRow">
+        <div class="bl-item"><div class="bl-label">数据集名称</div><div class="bl-value" id="bl-name">—</div></div>
+        <div class="bl-item"><div class="bl-label">数据量</div><div class="bl-value" id="bl-count">—</div></div>
+        <div class="bl-item"><div class="bl-label">特征数</div><div class="bl-value" id="bl-feat">—</div></div>
+        <div class="bl-item"><div class="bl-label">清洗版本</div><div class="bl-value" id="bl-ver">—</div></div>
+      </div>
+      <div class="form-hint mt8" id="bl-hint">请选择模型版本后自动加载基准数据</div>
+    </div>
+  </div>
+
+  <!-- ===== 四、表现指标 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">4</span>
+      <h2>表现指标</h2>
+    </div>
+    <div class="card-body">
+      <div class="metrics-grid">
+        <label class="metric-chip"><input type="checkbox" checked> KS</label>
+        <label class="metric-chip"><input type="checkbox" checked> AUC</label>
+        <label class="metric-chip"><input type="checkbox" checked> Gini</label>
+        <label class="metric-chip"><input type="checkbox" checked> Bad Rate per Bin <small style="opacity:.65;margin-left:2px;">分箱违约率</small></label>
+        <label class="metric-chip"><input type="checkbox" checked> Brier Score <small style="opacity:.65;margin-left:2px;">布莱尔分数</small></label>
+        <label class="metric-chip"><input type="checkbox" checked> 通过率</label>
+        <label class="metric-chip"><input type="checkbox" checked> 拒绝率</label>
+        <label class="metric-chip"><input type="checkbox" checked> 坏账率</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 五、预警设置 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">5</span>
+      <h2>预警设置</h2>
+      <div style="margin-left:auto;">
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="alertOn" onchange="toggleAlerts()">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="toggle-text" id="alertOnTxt">未开启</span>
+        </div>
+      </div>
+    </div>
+    <div id="alertSection" class="hidden">
+      <div class="card-body" style="padding-top:8px;">
+        <div id="alertList"></div>
+        <button class="btn-add-alert" onclick="addAlert()">＋ 添加预警规则</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 六、告警方式 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">6</span>
+      <h2>告警方式</h2>
+    </div>
+    <div class="card-body">
+      <div class="method-checks">
+        <label class="mcb"><input type="checkbox" id="m-inner" onchange="showMethod('inner',this.checked)"> 系统站内信</label>
+        <label class="mcb"><input type="checkbox" id="m-email" onchange="showMethod('email',this.checked)"> 邮件告警</label>
+        <label class="mcb"><input type="checkbox" id="m-sms" onchange="showMethod('sms',this.checked)"> 短信接收</label>
+      </div>
+      <div class="method-fields" id="mf-inner">
+        <div class="form-grid">
+          <div class="form-item"><label class="form-label">接收人（系统账号）<span class="req">*</span></label><input type="text" class="form-control" placeholder="输入账号，多个用逗号分隔"></div>
+          <div class="form-item"><label class="form-label">消息前缀</label><input type="text" class="form-control" placeholder="自定义消息前缀（可选）"></div>
+        </div>
+      </div>
+      <div class="method-fields" id="mf-email">
+        <div class="form-grid">
+          <div class="form-item"><label class="form-label">接收邮箱<span class="req">*</span></label><input type="text" class="form-control" placeholder="多个邮箱用逗号分隔"></div>
+          <div class="form-item"><label class="form-label">邮件主题</label><input type="text" class="form-control" placeholder="默认：【模型预警】{任务名称}"></div>
+          <div class="form-item span-2"><label class="form-label">邮件正文附加说明</label><textarea class="form-control" placeholder="可附加自定义说明文字（选填）"></textarea></div>
+        </div>
+      </div>
+      <div class="method-fields" id="mf-sms">
+        <div class="form-grid">
+          <div class="form-item"><label class="form-label">接收手机号<span class="req">*</span></label><input type="text" class="form-control" placeholder="多个手机号用逗号分隔"></div>
+          <div class="form-item"><label class="form-label">短信签名</label><input type="text" class="form-control" placeholder="使用平台默认签名（可不填）"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 七、回流设置 ===== -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-no">7</span>
+      <h2>回流设置</h2>
+    </div>
+    <div class="card-body">
+      <div class="form-grid cols-3">
+        <div class="form-item">
+          <label class="form-label">数据源<span class="req">*</span></label>
+          <select class="form-control" id="bf-ds" onchange="bfLoadDB()">
+            <option value="">请选择</option>
+            <option value="ds1">生产数据库集群</option>
+            <option value="ds2">数仓 DW 集群</option>
+            <option value="ds3">业务 MySQL 主库</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">数据库<span class="req">*</span></label>
+          <select class="form-control" id="bf-db" disabled onchange="bfLoadTable()">
+            <option value="">请先选择数据源</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">数据表<span class="req">*</span></label>
+          <select class="form-control" id="bf-tb" disabled onchange="bfLoadFields()">
+            <option value="">请先选择数据库</option>
+          </select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">主键（业务流水号）<span class="req">*</span></label>
+          <select class="form-control" id="bf-pk" disabled><option value="">请先选择数据表</option></select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">事件发生时间字段<span class="req">*</span></label>
+          <select class="form-control" id="bf-et" disabled><option value="">请先选择数据表</option></select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">坏客户字段<span class="req">*</span></label>
+          <select class="form-control" id="bf-bf" disabled onchange="bfLoadBadVal()"><option value="">请先选择数据表</option></select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">坏样本标识值<span class="req">*</span></label>
+          <select class="form-control" id="bf-bv" disabled><option value="">请先选择坏客户字段</option></select>
+        </div>
+        <div class="form-item">
+          <label class="form-label">评分通过阈值<span class="req">*</span></label>
+          <input type="number" class="form-control" id="bf-thr" placeholder="如：600">
+        </div>
+      </div>
+      <div class="mt16" style="display:flex;align-items:center;gap:14px;">
+        <button class="btn btn-default" id="mapBtn" onclick="openMapModal()">⚙ 配置数据映射</button>
+        <span id="mapStatus" class="hidden" style="font-size:13px;color:#52c41a;">✓ 已映射 <b id="mapDone">0</b> / <b id="mapTotal">0</b> 个字段</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page-body -->
+
+<div class="footer-bar">
+  <button class="btn btn-default">取消</button>
+  <button class="btn btn-default">保存草稿</button>
+  <button class="btn btn-primary">发布监控</button>
+</div>
+
+<!-- ===== Data Mapping Modal ===== -->
+<div class="overlay" id="mapOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>数据映射配置</h3>
+      <button class="modal-close" onclick="closeMapModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="map-summary">
+        <span style="color:#595959;">模型必要字段 → 业务数据表字段</span>
+        <span class="mbadge mbadge-p" id="badgeP">待映射 0</span>
+        <span class="mbadge mbadge-d" id="badgeD">已映射 0</span>
+      </div>
+      <div class="map-zone" id="zPend">
+        <div class="map-zone-hd pend-hd" onclick="toggleZone('zPend')">
+          <span>⬆ 待映射字段</span>
+          <span class="z-cnt" id="zPendCnt">（0 项）</span>
+          <span class="z-arrow">▾</span>
+        </div>
+        <div class="map-zone-bd" id="zPendBd">
+          <div class="map-col-head"><span>模型字段</span><span></span><span>业务表字段</span><span></span></div>
+        </div>
+      </div>
+      <div class="map-zone" id="zDone">
+        <div class="map-zone-hd done-hd" onclick="toggleZone('zDone')">
+          <span>⬇ 已映射字段</span>
+          <span class="z-cnt" id="zDoneCnt">（0 项）</span>
+          <span class="z-arrow">▾</span>
+        </div>
+        <div class="map-zone-bd" id="zDoneBd">
+          <div class="map-col-head"><span>模型字段</span><span></span><span>业务表字段</span><span></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeMapModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveMap()">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== Mock data =====================
+const MODELS = {
+  scorecard: [
+    { name: '信用评分卡 A', versions: ['v2.1.0','v2.0.1','v2.0.0','v1.3.0'], bl: { name:'credit_clean_v5', count:'128,432 条', feat:'62 个', ver:'v5.2' } },
+    { name: '信用评分卡 B', versions: ['v1.2.0','v1.1.0','v1.0.0'], bl: { name:'credit_clean_v3', count:'98,201 条', feat:'48 个', ver:'v3.1' } },
+    { name: '零售贷款评分卡', versions: ['v3.0.0','v2.5.0'], bl: { name:'retail_loan_v2', count:'256,800 条', feat:'75 个', ver:'v2.0' } },
+    { name: '汽车分期评分卡', versions: ['v1.0.0'], bl: { name:'auto_loan_v1', count:'42,100 条', feat:'38 个', ver:'v1.0' } },
+  ],
+  multiclass: [
+    { name: '风险等级分类模型 X', versions: ['v2.0.0','v1.5.0','v1.0.0'], bl: { name:'risk_class_v4', count:'310,500 条', feat:'88 个', ver:'v4.3' } },
+    { name: '行为评分分类模型 Y', versions: ['v1.1.0','v1.0.0'], bl: { name:'behavior_v1', count:'75,000 条', feat:'52 个', ver:'v1.1' } },
+    { name: '欺诈识别分类模型', versions: ['v4.0.0','v3.8.0'], bl: { name:'fraud_detect_v8', count:'520,000 条', feat:'120 个', ver:'v8.0' } },
+  ]
+};
+
+const DB_MAP = { ds1:['credit_db','risk_db'], ds2:['dw_ods','dw_dwd','dw_dws'], ds3:['biz_main','biz_arch'] };
+const TB_MAP = { credit_db:['t_credit_apply','t_credit_audit'], risk_db:['t_risk_score','t_loan_record'], dw_dwd:['t_behavior_log','t_credit_detail'], biz_main:['t_customer','t_contract'], dw_ods:['ods_apply','ods_contract'] };
+const FIELD_MAP = {
+  t_credit_apply: ['apply_date','id_card','age','sex','monthly_income','apply_amount','term','history_overdue','work_years','edu_level','marital','serial_no','event_date','bad_flag','create_time'],
+  t_loan_record:  ['loan_date','customer_id','age','gender','net_income','principal','months','overdue_cnt','seniority','education','marry_status','txn_id','occur_time','default_flag','score'],
+  t_behavior_log: ['log_time','user_id','age_group','gender_code','salary','borrow_amt','borrow_days','bad_cnt','years_emp','edu','marital_code','serial_no','event_date','loss_flag','update_time'],
+};
+const MODEL_FIELDS = ['apply_date','id_no','age','gender','income','loan_amount','loan_term','credit_score','overdue_times','working_years','education','marital_status'];
+const METRICS = ['KS','AUC','Gini','Bad Rate per Bin','Brier Score','通过率','拒绝率','坏账率'];
+
+// State
+let curFreq = 'daily', selModelName = '', selModelType = '', tableFields = [];
+let mapState = {}, savedMap = {};
+let alertIdx = 0, condIdx = 0;
+
+// ===================== Section 1 =====================
+function onModelTypeChange() {
+  selModelType = document.getElementById('modelType').value;
+  selModelName = '';
+  const inp = document.getElementById('ssInput');
+  inp.value = '';
+  inp.readOnly = !selModelType;
+  inp.placeholder = selModelType ? '搜索模型名称' : '请先选择模型类型';
+  document.getElementById('modelVersion').innerHTML = '<option value="">请先选择模型名称</option>';
+  document.getElementById('modelVersion').disabled = true;
+  clearBL();
+}
+
+function ssFocus() {
+  if (!selModelType) return;
+  const list = document.getElementById('ssList');
+  list.classList.add('open');
+  document.getElementById('ssInput').readOnly = false;
+  ssFilter(document.getElementById('ssInput').value);
+  setTimeout(() => document.addEventListener('click', ssClose), 10);
+}
+
+function ssClose(e) {
+  if (!document.getElementById('ssWrap').contains(e.target)) {
+    document.getElementById('ssList').classList.remove('open');
+    document.removeEventListener('click', ssClose);
+    if (!selModelName) document.getElementById('ssInput').value = '';
+  }
+}
+
+function ssFilter(q) {
+  const list = document.getElementById('ssList');
+  if (!selModelType) { list.classList.remove('open'); return; }
+  const names = (MODELS[selModelType] || []).map(m => m.name);
+  const filtered = q ? names.filter(n => n.toLowerCase().includes(q.toLowerCase())) : names;
+  list.innerHTML = filtered.length
+    ? filtered.map(n => `<div class="ss-item" onclick="ssSelect('${n}')">${hilight(n,q)}</div>`).join('')
+    : '<div class="ss-empty">无匹配模型</div>';
+  list.classList.add('open');
+}
+
+function hilight(text, q) {
+  if (!q) return text;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return text;
+  return text.slice(0,i) + `<b style="color:#1677ff">${text.slice(i,i+q.length)}</b>` + text.slice(i+q.length);
+}
+
+function ssSelect(name) {
+  selModelName = name;
+  document.getElementById('ssInput').value = name;
+  document.getElementById('ssList').classList.remove('open');
+  document.removeEventListener('click', ssClose);
+  const model = MODELS[selModelType].find(m => m.name === name);
+  const sel = document.getElementById('modelVersion');
+  sel.innerHTML = '<option value="">请选择版本</option>' + model.versions.map(v => `<option>${v}</option>`).join('');
+  sel.disabled = false;
+  clearBL();
+}
+
+function onVersionChange() {
+  const ver = document.getElementById('modelVersion').value;
+  if (!ver || !selModelName) { clearBL(); return; }
+  const model = MODELS[selModelType]?.find(m => m.name === selModelName);
+  if (!model) return;
+  const b = model.bl;
+  document.getElementById('bl-name').textContent = b.name;
+  document.getElementById('bl-count').textContent = b.count;
+  document.getElementById('bl-feat').textContent = b.feat;
+  document.getElementById('bl-ver').textContent = b.ver;
+  document.getElementById('bl-hint').classList.add('hidden');
+}
+
+function clearBL() {
+  ['bl-name','bl-count','bl-feat','bl-ver'].forEach(id => document.getElementById(id).textContent = '—');
+  document.getElementById('bl-hint').classList.remove('hidden');
+}
+
+// ===================== Section 2 =====================
+function setFreq(freq, btn) {
+  curFreq = freq;
+  document.querySelectorAll('.freq-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['daily','weekly','monthly'].forEach(f =>
+    document.getElementById('rule-'+f).classList.toggle('hidden', f !== freq)
+  );
+  updatePreview();
+}
+
+function pad2(n) { return String(n).padStart(2,'0'); }
+function fmtD(d) { return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+function fmtDT(d) { return `${fmtD(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+
+function updatePreview() {
+  let rpt = '—', smp = '—';
+  try {
+    if (curFreq === 'daily') {
+      const s = document.getElementById('d-s').value, t = document.getElementById('d-t').value||'18:00', n = +document.getElementById('d-n').value||30;
+      if (s) { rpt = s+' '+t; const d=new Date(s+'T00:00'); d.setDate(d.getDate()-n); smp = fmtD(d)+`（已满 ${n} 天表现期）`; }
+    } else if (curFreq === 'weekly') {
+      const s = document.getElementById('w-s').value, wd = +document.getElementById('w-wd').value, n = +document.getElementById('w-n').value||30;
+      if (s) {
+        const d = new Date(s+'T00:00'), cur = d.getDay(), diff = ((wd-cur)+7)%7||7;
+        d.setDate(d.getDate()+diff); rpt = fmtD(d)+' 00:00';
+        const sd = new Date(d); sd.setDate(sd.getDate()-n); smp = fmtD(sd)+`（已满 ${n} 天表现期）`;
+      }
+    } else if (curFreq === 'monthly') {
+      const s = document.getElementById('m-s').value, dv = document.getElementById('m-d').value, n = +document.getElementById('m-n').value||30;
+      if (s) {
+        const d = new Date(s+'T00:00'); d.setMonth(d.getMonth()+1);
+        dv==='last' ? (d.setDate(1), d.setDate(0)) : d.setDate(+dv);
+        rpt = fmtD(d)+' 00:00';
+        const sd = new Date(d); sd.setDate(sd.getDate()-n); smp = fmtD(sd)+`（已满 ${n} 天表现期）`;
+      }
+    }
+  } catch(e) {}
+  document.getElementById('pv-report').textContent = '首份报告生成：' + rpt;
+  document.getElementById('pv-sample').textContent = '监控对象样本：' + smp;
+}
+
+// ===================== Section 5: Alerts =====================
+function toggleAlerts() {
+  const on = document.getElementById('alertOn').checked;
+  document.getElementById('alertOnTxt').textContent = on ? '已开启' : '未开启';
+  document.getElementById('alertSection').classList.toggle('hidden', !on);
+}
+
+const COND_METRICS = METRICS;
+const COND_OPS = ['大于','小于','等于','不等于','大于等于','小于等于','介于(a,b)','介于[a,b]','介于[a,b)','介于(a,b]'];
+const IS_RANGE_OP = op => op.startsWith('介于');
+
+function addAlert() {
+  alertIdx++;
+  const aid = `alert${alertIdx}`;
+  const div = document.createElement('div');
+  div.className = 'alert-card';
+  div.id = aid;
+  div.innerHTML = `
+    <div class="alert-card-head">
+      <span class="alert-no">预警规则 #${alertIdx}</span>
+      <button class="btn btn-sm btn-danger-ghost" style="margin-left:auto" onclick="this.closest('.alert-card').remove()">删除</button>
+    </div>
+    <div class="form-grid" style="margin-bottom:14px;">
+      <div class="form-item">
+        <label class="form-label">预警名称<span class="req">*</span></label>
+        <input type="text" class="form-control" placeholder="如：KS 下降预警">
+      </div>
+      <div class="form-item">
+        <label class="form-label">预警等级<span class="req">*</span></label>
+        <div class="level-btns" style="margin-top:4px;">
+          <button class="lv-btn info" onclick="setLv(this)">低风险</button>
+          <button class="lv-btn warning" onclick="setLv(this)">中风险</button>
+          <button class="lv-btn critical" onclick="setLv(this)">高风险</button>
+        </div>
+      </div>
+    </div>
+    <label class="form-label">预警条件<span class="req">*</span></label>
+    <div class="match-btns">
+      <button class="match-btn active" onclick="setMatch(this)">同时满足全部条件</button>
+      <button class="match-btn" onclick="setMatch(this)">仅满足任一条件</button>
+    </div>
+    <div class="cond-list" id="cl-${aid}"></div>
+    <button class="btn-add-cond" onclick="addCond('cl-${aid}')">＋ 添加条件</button>
+  `;
+  document.getElementById('alertList').appendChild(div);
+  addCond('cl-' + aid);
+}
+
+function setLv(btn) {
+  btn.closest('.level-btns').querySelectorAll('.lv-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setMatch(btn) {
+  btn.closest('.match-btns').querySelectorAll('.match-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function addCond(listId) {
+  condIdx++;
+  const cid = 'c' + condIdx;
+  const row = document.createElement('div');
+  row.className = 'cond-row'; row.id = cid;
+  const metOpts = COND_METRICS.map(m => `<option>${m}</option>`).join('');
+  const opOpts = COND_OPS.map(o => `<option>${o}</option>`).join('');
+  row.innerHTML = `
+    <select class="cond-sel cond-metric-sel">${metOpts}</select>
+    <select class="cond-sel cond-op-sel" onchange="onOpChange(this,'${cid}')">${opOpts}</select>
+    <div id="vw-${cid}"><input type="number" class="cond-val-input" placeholder="阈值" step="0.001"></div>
+    <button class="cond-del" onclick="document.getElementById('${cid}').remove()" title="删除">✕</button>
+  `;
+  document.getElementById(listId).appendChild(row);
+}
+
+function onOpChange(sel, cid) {
+  const wrap = document.getElementById('vw-' + cid);
+  if (IS_RANGE_OP(sel.value)) {
+    wrap.innerHTML = `<div class="cond-between"><input type="number" placeholder="下限" step="0.001"><span>至</span><input type="number" placeholder="上限" step="0.001"></div>`;
+  } else {
+    wrap.innerHTML = `<input type="number" class="cond-val-input" placeholder="阈值" step="0.001">`;
+  }
+}
+
+// ===================== Section 6 =====================
+function showMethod(type, show) {
+  document.getElementById('mf-'+type).classList.toggle('show', show);
+}
+
+// ===================== Section 7: Backflow =====================
+function bfLoadDB() {
+  const ds = document.getElementById('bf-ds').value;
+  const dbS = document.getElementById('bf-db');
+  dbS.innerHTML = '<option value="">请选择数据库</option>';
+  dbS.disabled = !ds;
+  (DB_MAP[ds]||[]).forEach(d => dbS.innerHTML += `<option>${d}</option>`);
+  bfResetTable();
+}
+
+function bfLoadTable() {
+  const db = document.getElementById('bf-db').value;
+  const tbS = document.getElementById('bf-tb');
+  tbS.innerHTML = '<option value="">请选择数据表</option>';
+  tbS.disabled = !db;
+  (TB_MAP[db]||[]).forEach(t => tbS.innerHTML += `<option>${t}</option>`);
+  bfResetFields();
+}
+
+function bfLoadFields() {
+  const tb = document.getElementById('bf-tb').value;
+  tableFields = FIELD_MAP[tb] || ['id','serial_no','event_date','bad_flag','score','apply_date','create_time'];
+  ['bf-pk','bf-et','bf-bf'].forEach(id => {
+    const s = document.getElementById(id);
+    s.disabled = !tb;
+    s.innerHTML = '<option value="">请选择</option>' + tableFields.map(f => `<option>${f}</option>`).join('');
+  });
+  document.getElementById('bf-bv').disabled = true;
+  document.getElementById('bf-bv').innerHTML = '<option value="">请先选择坏客户字段</option>';
+  initMap();
+}
+
+function bfLoadBadVal() {
+  const bf = document.getElementById('bf-bf').value;
+  const bv = document.getElementById('bf-bv');
+  bv.disabled = !bf;
+  bv.innerHTML = bf ? '<option value="">请选择</option><option>1</option><option>0</option><option>Y</option><option>N</option>' : '<option value="">请先选择坏客户字段</option>';
+}
+
+function bfResetTable() {
+  document.getElementById('bf-tb').innerHTML = '<option value="">请先选择数据库</option>';
+  document.getElementById('bf-tb').disabled = true;
+  bfResetFields();
+}
+function bfResetFields() {
+  ['bf-pk','bf-et','bf-bf','bf-bv'].forEach(id => {
+    document.getElementById(id).disabled = true;
+    document.getElementById(id).innerHTML = '<option value="">请先选择数据表</option>';
+  });
+  tableFields = [];
+}
+
+// ===================== Mapping =====================
+function initMap() {
+  mapState = {};
+  MODEL_FIELDS.forEach(f => {
+    const auto = tableFields.find(tf => tf.toLowerCase() === f.toLowerCase());
+    mapState[f] = auto || '';
+  });
+  savedMap = {...mapState};
+  updateMapStatus();
+}
+
+function updateMapStatus() {
+  const done = Object.values(savedMap).filter(v=>v).length;
+  const total = MODEL_FIELDS.length;
+  const el = document.getElementById('mapStatus');
+  if (total) {
+    el.classList.remove('hidden');
+    document.getElementById('mapDone').textContent = done;
+    document.getElementById('mapTotal').textContent = total;
+  }
+}
+
+function openMapModal() {
+  if (!tableFields.length) { alert('请先完成数据表选择后再配置字段映射'); return; }
+  mapState = {...savedMap};
+  renderMap();
+  document.getElementById('mapOverlay').classList.add('show');
+}
+function closeMapModal() { document.getElementById('mapOverlay').classList.remove('show'); }
+function saveMap() { savedMap = {...mapState}; updateMapStatus(); closeMapModal(); }
+
+function renderMap() {
+  const pending = MODEL_FIELDS.filter(f => !mapState[f]);
+  const done = MODEL_FIELDS.filter(f => !!mapState[f]);
+  document.getElementById('badgeP').textContent = '待映射 ' + pending.length;
+  document.getElementById('badgeD').textContent = '已映射 ' + done.length;
+  document.getElementById('zPendCnt').textContent = `（${pending.length} 项）`;
+  document.getElementById('zDoneCnt').textContent = `（${done.length} 项）`;
+
+  const usedFields = () => Object.values(mapState).filter(v => v);
+
+  const pBd = document.getElementById('zPendBd');
+  const col = `<div class="map-col-head"><span>模型字段</span><span></span><span>业务表字段</span><span></span></div>`;
+  if (!pending.length) {
+    pBd.innerHTML = col + '<div style="padding:14px 16px;text-align:center;color:#8c8c8c;font-size:13px;">所有字段已完成映射 🎉</div>';
+  } else {
+    pBd.innerHTML = col + pending.map(f => {
+      const used = usedFields();
+      const opts = tableFields.map(tf => {
+        const dis = used.includes(tf) && tf !== mapState[f];
+        return `<option value="${tf}" ${dis?'disabled':''} ${mapState[f]===tf?'selected':''}>${tf}${dis?' (已占用)':''}</option>`;
+      }).join('');
+      return `<div class="map-row">
+        <div class="map-field-name" title="${f}">${f}</div>
+        <div class="map-arrow-icon">→</div>
+        <div><select class="map-sel" onchange="onMapSel('${f}',this)"><option value="">请选择</option>${opts}</select></div>
+        <div></div>
+      </div>`;
+    }).join('');
+  }
+
+  const dBd = document.getElementById('zDoneBd');
+  if (!done.length) {
+    dBd.innerHTML = col + '<div style="padding:14px 16px;text-align:center;color:#8c8c8c;font-size:13px;">暂无已映射字段</div>';
+  } else {
+    dBd.innerHTML = col + done.map(f => {
+      const target = mapState[f];
+      const isAuto = tableFields.some(tf => tf.toLowerCase()===f.toLowerCase() && tf===target);
+      const tag = isAuto ? '<span class="field-tag field-tag-auto">自动</span>' : '<span class="field-tag field-tag-manual">手动</span>';
+      const used = usedFields();
+      const opts = tableFields.map(tf => {
+        const dis = used.includes(tf) && tf !== target;
+        return `<option value="${tf}" ${dis?'disabled':''} ${tf===target?'selected':''}>${tf}${dis?' (已占用)':''}</option>`;
+      }).join('');
+      return `<div class="map-row">
+        <div class="map-field-name">${f} ${tag}</div>
+        <div class="map-arrow-icon done">→</div>
+        <div><select class="map-sel mapped" onchange="onMapSel('${f}',this)"><option value="">请选择</option>${opts}</select></div>
+        <div><button class="map-unlink" onclick="unlinkMap('${f}')" title="解除映射">✕</button></div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function onMapSel(field, sel) { mapState[field] = sel.value; renderMap(); }
+function unlinkMap(field) { mapState[field] = ''; renderMap(); }
+
+function toggleZone(id) {
+  const hd = document.querySelector(`#${id} .map-zone-hd`);
+  const bd = document.querySelector(`#${id} .map-zone-bd`);
+  hd.classList.toggle('collapsed');
+  bd.style.display = hd.classList.contains('collapsed') ? 'none' : '';
+}
+
+// ===================== Init defaults =====================
+(function() {
+  const today = new Date(), end = new Date(today);
+  end.setFullYear(end.getFullYear()+1);
+  const fd = d => fmtD(d);
+  ['d-s','w-s','m-s'].forEach(id => { const el=document.getElementById(id); if(el) el.value=fd(today); });
+  ['d-e','w-e','m-e'].forEach(id => { const el=document.getElementById(id); if(el) el.value=fd(end); });
+  updatePreview();
+})();
+</script>
+</body>
+</html>
